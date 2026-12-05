@@ -34,17 +34,11 @@
   .note b { color: #ffd166; }
   iframe.map { width: 100%; height: 220px; border: 0; border-radius: 10px; margin-top: 10px; background:#222; }
   .tag { display:inline-block; background:#2a2e38; border-radius:6px; padding:2px 8px; font-size:0.75rem; color:#bbb; }
-  button {
-    width: 100%; padding: 14px; font-size: 1rem; font-weight: 700;
-    border: 0; border-radius: 12px; cursor: pointer; margin-top: 6px;
-    background: #3b6cff; color: #fff; font-family: inherit;
-  }
-  button:active { opacity: 0.85; }
-  button:disabled { background: #2a2e38; color: #777; cursor: default; }
   .pill { font-size:0.8rem; padding:3px 10px; border-radius:20px; display:inline-block; }
   .pill.approx { background:#3a2e12; color:#ffd166; }
   .pill.exact { background:#123a1e; color:#5bd68a; }
   .accuracy { font-size:0.85rem; color:#9aa0a6; margin-top:6px; }
+  .status { margin-top:12px; font-size:0.95rem; }
 </style>
 </head>
 <body>
@@ -62,14 +56,15 @@
     <div class="accuracy">📍 หมุดนี้คือศูนย์กลางเมือง/ที่ตั้งอุปกรณ์ค่ายเน็ต — <b class="warn">ไม่ใช่บ้านคุณ</b></div>
   </div>
 
-  <!-- ===== ส่วนที่ 2: Geolocation ===== -->
+  <!-- ===== ส่วนที่ 2: Geolocation (ถามอัตโนมัติเมื่อเปิดหน้า) ===== -->
   <div class="card">
-    <h2>② ถ้าคุณกด "อนุญาต" ตำแหน่ง <span class="pill exact">เป๊ะ</span></h2>
+    <h2>② หน้านี้ "ขอตำแหน่ง" คุณทันทีที่เปิด <span class="pill exact">เป๊ะ</span></h2>
     <p class="note" style="margin-top:0">
-      ปุ่มนี้เรียก <span class="tag">navigator.geolocation</span> ซึ่งจะทำให้เบราว์เซอร์เด้ง popup ถามก่อน
-      ลองกดดูเพื่อเห็นว่า ถ้าเผลอกด "อนุญาต" ให้เว็บแปลกหน้า เขาจะได้อะไร
+      ทันทีที่เปิดหน้านี้ โค้ดจะเรียก <span class="tag">navigator.geolocation</span> เอง
+      ทำให้เบราว์เซอร์เด้ง popup ถาม "อนุญาต/ไม่อนุญาต" โดยที่คุณยังไม่ได้กดอะไรเลย
+      ลองสังเกตว่า ถ้าเผลอกด "อนุญาต" ให้เว็บแปลกหน้า เขาจะได้อะไร
     </p>
-    <button id="btnGeo">📡 ขออนุญาตเข้าถึงตำแหน่ง</button>
+    <div class="status warn" id="geoStatus">⏳ กำลังรอให้เบราว์เซอร์เด้งกล่องถาม…</div>
     <div id="geoResult" style="display:none; margin-top:14px">
       <div class="row"><span class="k">พิกัด GPS</span><span class="v" id="geoCoords">…</span></div>
       <div class="row"><span class="k">ความแม่นยำ</span><span class="v" id="geoAcc">…</span></div>
@@ -83,7 +78,7 @@
   <div class="card note">
     <p><b>บทเรียนจากหน้านี้</b></p>
     <p>🔹 <b>IP เพียงอย่างเดียว</b> ได้แค่เมืองคร่าวๆ หาบ้านไม่ได้ ไม่มีชื่อ/เบอร์/ที่อยู่</p>
-    <p>🔹 <b>พิกัดเป๊ะ</b> จะเกิดก็ต่อเมื่อ <b class="warn">คุณกด "อนุญาต" เอง</b> เท่านั้น — เบราว์เซอร์ไม่ให้เว็บแอบดึงตำแหน่งโดยไม่ถาม</p>
+    <p>🔹 <b>พิกัดเป๊ะ</b> จะเกิดก็ต่อเมื่อ <b class="warn">คุณกด "อนุญาต" เอง</b> เท่านั้น — ถึงเว็บจะแอบขอทันทีที่เปิดหน้า เบราว์เซอร์ก็ยังบังคับให้ถามคุณก่อนเสมอ ไม่มีทางแอบดึงตำแหน่งโดยไม่ถาม</p>
     <p class="good">✅ ทางกันง่ายสุด: อย่ากด "อนุญาต" ตำแหน่งให้เว็บที่ไม่รู้จัก ถ้าเผลอกดไปแล้ว เข้าตั้งค่าเบราว์เซอร์ > สิทธิ์เว็บไซต์ > Location เพื่อถอนสิทธิ์ได้</p>
   </div>
 
@@ -106,6 +101,7 @@ async function tryFetch(url, parser) {
   } catch (e) { return null; }
 }
 
+// ===== ส่วนที่ 1: IP =====
 (async () => {
   let d = await tryFetch('https://ipapi.co/json/', j => ({
     ip: j.ip, city: j.city, org: j.org, lat: j.latitude, lon: j.longitude
@@ -128,40 +124,42 @@ async function tryFetch(url, parser) {
   }
 })();
 
-document.getElementById('btnGeo').addEventListener('click', function () {
-  const btn = this;
+// ===== ส่วนที่ 2: ขอตำแหน่งอัตโนมัติทันทีที่เปิดหน้า (ไม่มีปุ่ม) =====
+function requestLocation() {
+  const statusBox = document.getElementById('geoStatus');
   const errBox = document.getElementById('geoError');
   const resBox = document.getElementById('geoResult');
-  errBox.style.display = 'none';
 
   if (!('geolocation' in navigator)) {
-    errBox.textContent = 'เบราว์เซอร์นี้ไม่รองรับ';
-    errBox.style.display = 'block';
+    statusBox.textContent = 'เบราว์เซอร์นี้ไม่รองรับการขอตำแหน่ง';
+    statusBox.className = 'status bad';
     return;
   }
-  btn.disabled = true;
-  btn.textContent = 'กำลังรอคุณกดในกล่องถาม…';
+
+  statusBox.textContent = '⏳ กำลังรอให้คุณตอบในกล่องที่เบราว์เซอร์เด้งถาม…';
 
   navigator.geolocation.getCurrentPosition(
     function (pos) {
       const lat = pos.coords.latitude;
       const lon = pos.coords.longitude;
       const acc = Math.round(pos.coords.accuracy);
+      statusBox.style.display = 'none';
       document.getElementById('geoCoords').textContent = lat.toFixed(5) + ', ' + lon.toFixed(5);
       document.getElementById('geoAcc').textContent = '± ' + acc + ' เมตร';
       document.getElementById('mapGeo').src = mapUrl(lat, lon, 0.01);
       resBox.style.display = 'block';
-      btn.textContent = '✓ ดูผลด้านล่าง (นี่คือสิ่งที่เว็บจะได้)';
     },
     function (err) {
-      btn.disabled = false;
-      btn.textContent = '📡 ขออนุญาตเข้าถึงตำแหน่ง';
+      statusBox.style.display = 'none';
       errBox.innerHTML = '✅ คุณปฏิเสธ (หรือเบราว์เซอร์บล็อก) — เว็บจึง<b>ไม่ได้</b>พิกัดอะไรเลย นี่คือการป้องกันที่ถูกต้อง<br><span style="color:#9aa0a6">(' + err.message + ')</span>';
       errBox.style.display = 'block';
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
   );
-});
+}
+
+// เรียกทันทีเมื่อหน้าโหลดเสร็จ
+window.addEventListener('load', requestLocation);
 </script>
 </body>
 </html>
