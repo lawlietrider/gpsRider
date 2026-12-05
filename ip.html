@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>กรณีศึกษา: กดลิงก์แล้วเขาเห็น IP อะไร</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+    background: #0f1115; color: #e8eaed; line-height: 1.6;
+    max-width: 620px; margin-inline: auto;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .sub { color: #9aa0a6; font-size: 0.9rem; margin-bottom: 20px; }
+  .card {
+    background: #1a1d24; border: 1px solid #2a2e38; border-radius: 14px;
+    padding: 18px; margin-bottom: 16px;
+  }
+  .label { font-size: 0.78rem; color: #9aa0a6; text-transform: uppercase; letter-spacing: 0.5px; }
+  .value { font-size: 1.05rem; font-weight: 600; margin-top: 2px; word-break: break-all; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2a2e38; }
+  .row:last-child { border-bottom: none; }
+  .row .k { color: #9aa0a6; flex-shrink: 0; }
+  .row .v { text-align: right; font-weight: 600; }
+  .loading { color: #9aa0a6; font-style: italic; }
+  .good { color: #5bd68a; }
+  .bad { color: #ff7b7b; }
+  .warn { color: #ffd166; }
+  .note { font-size: 0.9rem; }
+  .note b { color: #ffd166; }
+  iframe.map { width: 100%; height: 220px; border: 0; border-radius: 10px; margin-top: 10px; background:#222; }
+  .tag { display:inline-block; background:#2a2e38; border-radius:6px; padding:2px 8px; font-size:0.75rem; color:#bbb; }
+  button {
+    width: 100%; padding: 14px; font-size: 1rem; font-weight: 700;
+    border: 0; border-radius: 12px; cursor: pointer; margin-top: 6px;
+    background: #3b6cff; color: #fff; font-family: inherit;
+  }
+  button:active { opacity: 0.85; }
+  button:disabled { background: #2a2e38; color: #777; cursor: default; }
+  .pill { font-size:0.8rem; padding:3px 10px; border-radius:20px; display:inline-block; }
+  .pill.approx { background:#3a2e12; color:#ffd166; }
+  .pill.exact { background:#123a1e; color:#5bd68a; }
+  .accuracy { font-size:0.85rem; color:#9aa0a6; margin-top:6px; }
+</style>
+</head>
+<body>
+  <h1>🔍 กดลิงก์แล้วอีกฝ่ายเห็นอะไร?</h1>
+  <div class="sub">หน้าสาธิต — ข้อมูลทั้งหมดแสดงบนเครื่องคุณเท่านั้น ไม่ถูกส่งไปไหน</div>
+
+  <!-- ===== ส่วนที่ 1: IP ===== -->
+  <div class="card">
+    <h2>① แค่กดลิงก์ (ได้ IP) <span class="pill approx">คร่าวๆ</span></h2>
+    <div class="label">IP address ของคุณ</div>
+    <div class="value" id="ip"><span class="loading">กำลังโหลด…</span></div>
+    <div class="row" style="margin-top:8px"><span class="k">เมือง (เดา)</span><span class="v loading" id="city">…</span></div>
+    <div class="row"><span class="k">ค่ายเน็ต</span><span class="v loading" id="org">…</span></div>
+    <iframe class="map" id="mapIP" title="map-ip" loading="lazy"></iframe>
+    <div class="accuracy">📍 หมุดนี้คือศูนย์กลางเมือง/ที่ตั้งอุปกรณ์ค่ายเน็ต — <b class="warn">ไม่ใช่บ้านคุณ</b></div>
+  </div>
+
+  <!-- ===== ส่วนที่ 2: Geolocation ===== -->
+  <div class="card">
+    <h2>② ถ้าคุณกด "อนุญาต" ตำแหน่ง <span class="pill exact">เป๊ะ</span></h2>
+    <p class="note" style="margin-top:0">
+      ปุ่มนี้เรียก <span class="tag">navigator.geolocation</span> ซึ่งจะทำให้เบราว์เซอร์เด้ง popup ถามก่อน
+      ลองกดดูเพื่อเห็นว่า ถ้าเผลอกด "อนุญาต" ให้เว็บแปลกหน้า เขาจะได้อะไร
+    </p>
+    <button id="btnGeo">📡 ขออนุญาตเข้าถึงตำแหน่ง</button>
+    <div id="geoResult" style="display:none; margin-top:14px">
+      <div class="row"><span class="k">พิกัด GPS</span><span class="v" id="geoCoords">…</span></div>
+      <div class="row"><span class="k">ความแม่นยำ</span><span class="v" id="geoAcc">…</span></div>
+      <iframe class="map" id="mapGeo" title="map-geo" loading="lazy"></iframe>
+      <div class="accuracy bad">⚠️ หมุดนี้แม่นระดับไม่กี่เมตร — เทียบกับหมุด IP ด้านบนแล้วต่างกันขนาดไหน?</div>
+    </div>
+    <div id="geoError" style="display:none; margin-top:10px" class="note good"></div>
+  </div>
+
+  <!-- ===== บทเรียน ===== -->
+  <div class="card note">
+    <p><b>บทเรียนจากหน้านี้</b></p>
+    <p>🔹 <b>IP เพียงอย่างเดียว</b> ได้แค่เมืองคร่าวๆ หาบ้านไม่ได้ ไม่มีชื่อ/เบอร์/ที่อยู่</p>
+    <p>🔹 <b>พิกัดเป๊ะ</b> จะเกิดก็ต่อเมื่อ <b class="warn">คุณกด "อนุญาต" เอง</b> เท่านั้น — เบราว์เซอร์ไม่ให้เว็บแอบดึงตำแหน่งโดยไม่ถาม</p>
+    <p class="good">✅ ทางกันง่ายสุด: อย่ากด "อนุญาต" ตำแหน่งให้เว็บที่ไม่รู้จัก ถ้าเผลอกดไปแล้ว เข้าตั้งค่าเบราว์เซอร์ > สิทธิ์เว็บไซต์ > Location เพื่อถอนสิทธิ์ได้</p>
+  </div>
+
+  <div class="card note" style="font-size:0.82rem; color:#9aa0a6;">
+    หน้านี้แสดงข้อมูลให้คุณดูเองเท่านั้น ไม่มีการบันทึกหรือส่งต่อ ต่างจาก "เว็บหลอก" ที่คนร้ายใช้ ตรงที่ของจริงจะแอบส่งพิกัดไปเก็บไว้ให้คนร้ายดูโดยเหยื่อไม่รู้ตัว
+  </div>
+
+<script>
+function mapUrl(lat, lon, zoom) {
+  const z = zoom || 0.08;
+  const bbox = [lon - z, lat - z, lon + z, lat + z].join('%2C');
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&marker=${lat}%2C${lon}`;
+}
+
+async function tryFetch(url, parser) {
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) return null;
+    return parser(await r.json());
+  } catch (e) { return null; }
+}
+
+(async () => {
+  let d = await tryFetch('https://ipapi.co/json/', j => ({
+    ip: j.ip, city: j.city, org: j.org, lat: j.latitude, lon: j.longitude
+  }));
+  if (!d) d = await tryFetch('https://ipwho.is/', j => ({
+    ip: j.ip, city: j.city, org: j.connection && j.connection.isp, lat: j.latitude, lon: j.longitude
+  }));
+  if (!d) d = await tryFetch('https://get.geojs.io/v1/ip/geo.json', j => ({
+    ip: j.ip, city: j.city, org: j.organization_name, lat: parseFloat(j.latitude), lon: parseFloat(j.longitude)
+  }));
+
+  const set = (id, val) => { const el = document.getElementById(id); el.classList.remove('loading'); el.textContent = val || '—'; };
+  if (d) {
+    document.getElementById('ip').textContent = d.ip || 'อ่านไม่ได้';
+    set('city', d.city); set('org', d.org);
+    if (d.lat && d.lon) document.getElementById('mapIP').src = mapUrl(d.lat, d.lon, 0.12);
+    else document.getElementById('mapIP').style.display = 'none';
+  } else {
+    document.getElementById('ip').innerHTML = '<span class="bad">เรียกข้อมูลไม่สำเร็จ ลองรีเฟรช</span>';
+  }
+})();
+
+document.getElementById('btnGeo').addEventListener('click', function () {
+  const btn = this;
+  const errBox = document.getElementById('geoError');
+  const resBox = document.getElementById('geoResult');
+  errBox.style.display = 'none';
+
+  if (!('geolocation' in navigator)) {
+    errBox.textContent = 'เบราว์เซอร์นี้ไม่รองรับ';
+    errBox.style.display = 'block';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'กำลังรอคุณกดในกล่องถาม…';
+
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      const acc = Math.round(pos.coords.accuracy);
+      document.getElementById('geoCoords').textContent = lat.toFixed(5) + ', ' + lon.toFixed(5);
+      document.getElementById('geoAcc').textContent = '± ' + acc + ' เมตร';
+      document.getElementById('mapGeo').src = mapUrl(lat, lon, 0.01);
+      resBox.style.display = 'block';
+      btn.textContent = '✓ ดูผลด้านล่าง (นี่คือสิ่งที่เว็บจะได้)';
+    },
+    function (err) {
+      btn.disabled = false;
+      btn.textContent = '📡 ขออนุญาตเข้าถึงตำแหน่ง';
+      errBox.innerHTML = '✅ คุณปฏิเสธ (หรือเบราว์เซอร์บล็อก) — เว็บจึง<b>ไม่ได้</b>พิกัดอะไรเลย นี่คือการป้องกันที่ถูกต้อง<br><span style="color:#9aa0a6">(' + err.message + ')</span>';
+      errBox.style.display = 'block';
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+});
+</script>
+</body>
+</html>
